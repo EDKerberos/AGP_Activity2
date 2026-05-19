@@ -1,73 +1,99 @@
 using UnityEngine;
+using System.Collections;
 
 public class TreeGenerator : MonoBehaviour
 {
-    [SerializeField] private Vector3 randomPos;
-    [SerializeField] private int treeCount;
-    private int treeLimit = 15;
-    private float areaSize = 25f;
-
     [Header("Raycast Settings")]
     private RaycastHit hit;
     private float maxDistance = 100f;
+    private float areaSize = 15f;
+    [SerializeField] private Vector3 randomPos;
 
     [Header("Instantiate Settings")]
     [SerializeField] private GameObject treePrefab;
+    [SerializeField] private int treeCount;
+    [SerializeField] private int treeLimit;
+    [SerializeField] private float treeSpacing;
 
-    void Update()
+    void Start()
     {
-        if (treeCount < treeLimit)
+        StartCoroutine(GenerateTrees());
+    }
+
+    private IEnumerator GenerateTrees()
+    {
+        while (treeCount < treeLimit)
         {
             CheckTerrain();
+
+            yield return null;
         }
     }
 
     private void CheckTerrain()
     {
-        float randomX = Random.Range(areaSize / 2f, areaSize / 2f);
-        float randomZ = Random.Range(areaSize / 2f, areaSize / 2f);
-        randomPos = new Vector3(randomX, 5, randomZ);
+        float randomX = Random.Range(-areaSize, areaSize);
+        float randomZ = Random.Range(-areaSize, areaSize);
+
+        randomPos = new Vector3(randomX, 50f, randomZ);
 
         if (Physics.Raycast(randomPos, Vector3.down, out hit, maxDistance))
         {
             if (hit.collider.CompareTag("Water"))
             {
-                Debug.Log("U hit water, no tree");
-                //CheckTerrain();
+                return;
             }
-            else if (hit.collider.CompareTag("Island"))
+
+            if (hit.collider.CompareTag("Island"))
             {
-                CheckForNeighbors();
-                //Debug.Log("lets make a beautiful tree....");
+                bool hasNeighbor = CheckForNeighbors(hit.point);
+
+                if (!hasNeighbor)
+                {
+                    GrowTree(hit.point);
+                }
+            }
+            else
+            {
+                return;
             }
         }
     }
 
-    private void CheckForNeighbors()
+    private bool CheckForNeighbors(Vector3 pos)
     {
-        Collider[] treeHits = Physics.OverlapSphere(hit.transform.position, 5f);
+        Collider[] treeHits = Physics.OverlapSphere(pos, treeSpacing);
 
         foreach(Collider treeHit in treeHits)
         {
             if (treeHit.CompareTag("Tree"))
             {
-                Debug.Log("There's a tree closeby, re-attempting placement.");
-
-                if (treeCount < treeLimit)
-                {
-                    CheckTerrain();
-                }
-            }
-            else
-            {
-                GrowTree();
+                return true;
             }
         }
+
+        return false;
     }
 
-    private void GrowTree()
+    private void GrowTree(Vector3 spawnPos)
     {
-        Instantiate(treePrefab, Vector3.zero, Quaternion.identity);
+        Instantiate(treePrefab, spawnPos, Quaternion.identity);
         treeCount++;
     }
+
+    /*private void OnDrawGizmos()
+    {
+        Gizmos.color = Color.red;
+
+        Gizmos.DrawLine(randomPos, randomPos + Vector3.down * 100f);
+
+        if (hit.collider != null)
+        {
+            Gizmos.color = Color.green;
+            Gizmos.DrawSphere(hit.point, 0.5f);
+
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawWireSphere(hit.point, treeSpacing);
+        }
+    }*/
 }
